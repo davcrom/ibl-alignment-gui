@@ -23,6 +23,54 @@ from one.remote import aws
 
 logger = logging.getLogger(__name__)
 
+BOMBCELL_PARQUET = 'templates._bc_qMetrics.parquet'
+BOMBCELL_CSV = 'templates._bc_qMetrics.csv'
+BOMBCELL_LABEL_COLUMN = 'bc_unitType'
+
+
+def load_bombcell_labels(bombcell_dir: Path, n_clusters: int) -> np.ndarray | None:
+    """Load Bombcell unit-type labels aligned with clusters.metrics rows.
+
+    Parameters
+    ----------
+    bombcell_dir : Path
+        Directory that should contain ``templates._bc_qMetrics.parquet`` (or
+        the ``.csv`` fallback).
+    n_clusters : int
+        Expected number of rows, i.e. the length of ``clusters.metrics``.
+
+    Returns
+    -------
+    np.ndarray or None
+        String array of ``bc_unitType`` values (one per cluster) when the
+        file exists, has the expected number of rows, and contains the label
+        column. Returns ``None`` on any failure.
+    """
+    parquet_path = bombcell_dir / BOMBCELL_PARQUET
+    csv_path = bombcell_dir / BOMBCELL_CSV
+    if parquet_path.is_file():
+        df = pd.read_parquet(parquet_path)
+    elif csv_path.is_file():
+        df = pd.read_csv(csv_path)
+    else:
+        return None
+
+    if BOMBCELL_LABEL_COLUMN not in df.columns:
+        logger.warning(
+            f'Bombcell file is missing column {BOMBCELL_LABEL_COLUMN!r}; '
+            f'skipping bombcell labels'
+        )
+        return None
+
+    if len(df) != n_clusters:
+        logger.warning(
+            f'Bombcell row count ({len(df)}) does not match clusters.metrics '
+            f'({n_clusters}); skipping bombcell labels'
+        )
+        return None
+
+    return df[BOMBCELL_LABEL_COLUMN].to_numpy()
+
 
 class DataLoader(ABC):
     """

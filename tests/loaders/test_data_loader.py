@@ -9,12 +9,15 @@ import numpy as np
 import pandas as pd
 
 from ibl_alignment_gui.loaders.data_loader import (
+    BOMBCELL_CSV,
+    BOMBCELL_PARQUET,
     DataLoader,
     DataLoaderLocal,
     DataLoaderOne,
     SpikeGLXLoader,
     SpikeGLXLoaderLocal,
     SpikeGLXLoaderOne,
+    load_bombcell_labels,
 )
 from ibl_alignment_gui.utils.parse_yaml import DatasetPaths
 from iblutil.util import Bunch
@@ -669,3 +672,59 @@ class TestSpikeGLXLoaderLocal(unittest.TestCase):
             with patch.object(Path, 'glob', return_value=iter([])):
                 data = self.loader.load_ap_data()
                 self.assertIsNone(data)
+
+
+class TestLoadBombcellLabels(unittest.TestCase):
+    def setUp(self):
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.bombcell_dir = Path(self._tmpdir.name)
+
+    def tearDown(self):
+        self._tmpdir.cleanup()
+
+    def _write_parquet(self, labels: list[str]) -> None:
+        df = pd.DataFrame(
+            {'phy_clusterID': np.arange(len(labels)), 'bc_unitType': labels}
+        )
+        df.to_parquet(self.bombcell_dir / BOMBCELL_PARQUET)
+
+    def test_returns_labels_in_cluster_order(self):
+        labels = ['GOOD', 'MUA', 'NOISE', 'NON-SOMA']
+        self._write_parquet(labels)
+        result = load_bombcell_labels(self.bombcell_dir, len(labels))
+        self.assertIsNotNone(result)
+        np.testing.assert_array_equal(result, np.array(labels))
+
+    def test_missing_directory_returns_none(self):
+        self.assertIsNone(
+            load_bombcell_labels(self.bombcell_dir / 'missing', 4)
+        )
+
+    def test_missing_file_returns_none(self):
+        self.assertIsNone(load_bombcell_labels(self.bombcell_dir, 4))
+
+    def test_row_count_mismatch_returns_none_with_warning(self):
+        self._write_parquet(['GOOD', 'MUA', 'NOISE'])
+        with self.assertLogs(level='WARNING') as cm:
+            result = load_bombcell_labels(self.bombcell_dir, 4)
+        self.assertIsNone(result)
+        self.assertTrue(
+            any('bombcell' in msg.lower() for msg in cm.output),
+            f'expected bombcell warning, got: {cm.output}',
+        )
+
+    def test_missing_label_column_returns_none(self):
+        pd.DataFrame(
+            {'phy_clusterID': np.arange(4), 'other_col': [1, 2, 3, 4]}
+        ).to_parquet(self.bombcell_dir / BOMBCELL_PARQUET)
+        with self.assertLogs(level='WARNING'):
+            result = load_bombcell_labels(self.bombcell_dir, 4)
+        self.assertIsNone(result)
+
+    def test_csv_fallback_when_parquet_absent(self):
+        labels = ['GOOD', 'MUA']
+        pd.DataFrame(
+            {'phy_clusterID': [0, 1], 'bc_unitType': labels}
+        ).to_csv(self.bombcell_dir / BOMBCELL_CSV, index=False)
+        result = load_bombcell_labels(self.bombcell_dir, 2)
+        np.testing.assert_array_equal(result, np.array(labels))
