@@ -800,3 +800,24 @@ class TestGetSpikesDataBombcell(unittest.TestCase):
         loader.bombcell_path = self.bombcell_dir  # exists but empty
         _, clusters, _ = loader.get_spikes_data()
         self.assertNotIn('bc_label', clusters['metrics'].columns)
+
+
+class TestDataLoaderLocalBombcell(unittest.TestCase):
+    def test_bombcell_path_from_dataset_paths(self):
+        probe_path = Path(
+            '/mnt/s0/Data/Subjects/steinmetzlab/KM002/2024-09-16/001/alf/probe00'
+        )
+        paths = DatasetPaths(
+            spike_sorting=probe_path / 'spikes',
+            bombcell=probe_path / 'bombcell',
+        )
+        loader = DataLoaderLocal(paths)
+        self.assertEqual(loader.bombcell_path, probe_path / 'bombcell')
+
+    def test_bombcell_path_defaults_to_none_when_unset(self):
+        probe_path = Path(
+            '/mnt/s0/Data/Subjects/steinmetzlab/KM002/2024-09-16/001/alf/probe00'
+        )
+        paths = DatasetPaths(spike_sorting=probe_path / 'spikes')
+        loader = DataLoaderLocal(paths)
+        self.assertIsNone(loader.bombcell_path)

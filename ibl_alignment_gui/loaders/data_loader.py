@@ -576,6 +576,7 @@ class DataLoaderLocal(DataLoader):
         self.probe_collection: str = self.spike_path.name
 
         super().__init__()
+        self.bombcell_path: Path | None = data_paths.bombcell
 
     def load_passive_data(self, alf_object: str, **kwargs) -> Bunch[str, Any]:
         """

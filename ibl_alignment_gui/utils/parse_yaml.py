@@ -31,6 +31,8 @@ class DatasetPaths(BaseModel):
         Path to histology volume directory
     output : Path | None
         Path to alignment output directory
+    bombcell : Path | None
+        Path to Bombcell output directory
     """
 
     spike_sorting: Path | None = None
@@ -41,6 +43,7 @@ class DatasetPaths(BaseModel):
     picks: Path | None = None
     histology: Path | None = None
     output: Path | None = None
+    bombcell: Path | None = None
 
 
 class Datasets(BaseModel):
@@ -255,6 +258,7 @@ def load_alignment_yaml(
                 'picks',
                 'histology',
                 'output',
+                'bombcell',
             ]:
                 path_value = get_path(dataset_name)
                 default_value = get_default_path(dataset_name)
@@ -268,6 +272,9 @@ def load_alignment_yaml(
 
             if resolved_paths.output is None:
                 resolved_paths.output = resolved_paths.spike_sorting
+
+            if resolved_paths.bombcell is None and resolved_paths.spike_sorting is not None:
+                resolved_paths.bombcell = resolved_paths.spike_sorting / 'bombcell'
 
             # resolved_paths.output.mkdir(parents=True, exist_ok=True)
 
