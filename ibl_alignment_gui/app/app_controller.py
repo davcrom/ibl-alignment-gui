@@ -20,6 +20,7 @@ from ibl_alignment_gui.plugins.upload_dialog import display as display_upload_di
 from ibl_alignment_gui.utils.qt.custom_widgets import ColorBar
 from ibl_alignment_gui.utils.utils import shank_loop
 from iblutil.util import Bunch
+from one.api import ONE
 
 
 class AlignmentGUIController:
@@ -78,7 +79,13 @@ class AlignmentGUIController:
         A mapping of plugin names to plugin instances.
     """
 
-    def __init__(self, offline: bool = False, csv: str | None = None, yaml: str | None = None):
+    def __init__(
+        self,
+        offline: bool = False,
+        csv: str | None = None,
+        yaml: str | None = None,
+        one: ONE = None,
+    ):
         self.offline = offline
         self.csv: str | None = csv
         self.yaml: str | None = yaml
@@ -89,9 +96,9 @@ class AlignmentGUIController:
             else:
                 self.model = ProbeHandlerLocalYaml(self.yaml)
         elif self.csv is None:
-            self.model = ProbeHandlerONE()
+            self.model = ProbeHandlerONE(one=one)
         else:
-            self.model = ProbeHandlerCSV(self.csv)
+            self.model = ProbeHandlerCSV(self.csv, one=one)
 
         self.view: AlignmentGUIView = AlignmentGUIView(
             offline=self.offline, config=len(self.model.configs) > 1

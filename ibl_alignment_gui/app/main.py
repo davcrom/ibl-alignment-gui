@@ -3,6 +3,7 @@ import argparse
 from qtpy import QtWidgets
 
 from ibl_alignment_gui.app.app_controller import AlignmentGUIController
+from one.api import ONE
 
 
 def launch_app() -> None:
@@ -24,11 +25,19 @@ def launch_app_ibl() -> None:
     parser = argparse.ArgumentParser()
 
     parser.add_argument('-c', '--csv', required=False, type=str, help='Path to the CSV file')
+    parser.add_argument(
+        '--cache-dir',
+        required=False,
+        type=str,
+        help='ONE cache dir override for this run; does not modify ~/.one/ params',
+    )
 
     args = parser.parse_args()
 
+    one = ONE(cache_dir=args.cache_dir) if args.cache_dir else None
+
     app = QtWidgets.QApplication([])
-    mainapp = AlignmentGUIController(offline=False, csv=args.csv, yaml=None)
+    mainapp = AlignmentGUIController(offline=False, csv=args.csv, yaml=None, one=one)
     mainapp.view.show()
     app.exec_()
 
