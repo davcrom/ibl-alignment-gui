@@ -20,9 +20,24 @@ class TestLaunchAppIbl(unittest.TestCase):
         mock_one, mock_ctrl = self._run_with_argv(
             ['alignment-gui-ibl', '--cache-dir', '/tmp/one-cache']
         )
-        mock_one.assert_called_once_with(cache_dir='/tmp/one-cache')
+        mock_one.assert_called_once_with(
+            cache_dir='/tmp/one-cache',
+            base_url='https://alyx.internationalbrainlab.org',
+        )
         _, kwargs = mock_ctrl.call_args
         self.assertIs(kwargs['one'], mock_one.return_value)
+
+    def test_alyx_url_flag_overrides_default(self):
+        mock_one, _ = self._run_with_argv(
+            [
+                'alignment-gui-ibl',
+                '--cache-dir', '/tmp/one-cache',
+                '--alyx-url', 'https://custom.alyx',
+            ]
+        )
+        mock_one.assert_called_once_with(
+            cache_dir='/tmp/one-cache', base_url='https://custom.alyx'
+        )
 
     def test_no_cache_dir_leaves_one_unconstructed(self):
         mock_one, mock_ctrl = self._run_with_argv(['alignment-gui-ibl'])
