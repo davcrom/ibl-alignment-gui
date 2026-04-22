@@ -213,6 +213,10 @@ FILTER_MATCH = {
     'IBL good': ('label', 1),
     'KS good': ('ks2_label', 'good'),
     'KS mua': ('ks2_label', 'mua'),
+    'BC good': ('bc_label', 'GOOD'),
+    'BC mua': ('bc_label', 'MUA'),
+    'BC non-soma': ('bc_label', 'NON-SOMA'),
+    'BC noise': ('bc_label', 'NOISE'),
 }
 
 TBIN = 0.05

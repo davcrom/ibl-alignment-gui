@@ -728,3 +728,75 @@ class TestLoadBombcellLabels(unittest.TestCase):
         ).to_csv(self.bombcell_dir / BOMBCELL_CSV, index=False)
         result = load_bombcell_labels(self.bombcell_dir, 2)
         np.testing.assert_array_equal(result, np.array(labels))
+
+
+class TestGetSpikesDataBombcell(unittest.TestCase):
+    def setUp(self):
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.bombcell_dir = Path(self._tmpdir.name)
+        self.metrics = pd.DataFrame(
+            {
+                'cluster_id': np.arange(4),
+                'firing_rate': np.ones(4),
+                'label': np.ones(4),
+            }
+        )
+        self.clusters = Bunch(
+            {
+                'metrics': self.metrics,
+                'channels': np.zeros(4, dtype=int),
+                'exists': True,
+            }
+        )
+        self.spikes = Bunch({'exists': False})
+        self.channels = Bunch({'exists': False})
+
+    def tearDown(self):
+        self._tmpdir.cleanup()
+
+    def _make_loader(self):
+        class MockDataLoader(DataLoader):
+            def load_passive_data(self, *a, **kw):
+                return Bunch(exists=False)
+
+            def load_raw_passive_data(self, *a, **kw):
+                return Bunch(exists=False)
+
+            def load_ephys_data(self, *a, **kw):
+                return Bunch(exists=False)
+
+            def load_spikes_data(inner_self, alf_object, *a, **kw):
+                return {
+                    'spikes': self.spikes,
+                    'clusters': self.clusters,
+                    'channels': self.channels,
+                }[alf_object]
+
+        return MockDataLoader()
+
+    def _write_bombcell(self, labels):
+        pd.DataFrame(
+            {'phy_clusterID': np.arange(len(labels)), 'bc_unitType': labels}
+        ).to_parquet(self.bombcell_dir / BOMBCELL_PARQUET)
+
+    def test_bombcell_labels_merged_when_path_set(self):
+        labels = ['GOOD', 'MUA', 'NOISE', 'NON-SOMA']
+        self._write_bombcell(labels)
+        loader = self._make_loader()
+        loader.bombcell_path = self.bombcell_dir
+        _, clusters, _ = loader.get_spikes_data()
+        self.assertIn('bc_label', clusters['metrics'].columns)
+        np.testing.assert_array_equal(
+            clusters['metrics']['bc_label'].to_numpy(), np.array(labels)
+        )
+
+    def test_bombcell_not_merged_when_path_unset(self):
+        loader = self._make_loader()
+        _, clusters, _ = loader.get_spikes_data()
+        self.assertNotIn('bc_label', clusters['metrics'].columns)
+
+    def test_bombcell_not_merged_when_file_missing(self):
+        loader = self._make_loader()
+        loader.bombcell_path = self.bombcell_dir  # exists but empty
+        _, clusters, _ = loader.get_spikes_data()
+        self.assertNotIn('bc_label', clusters['metrics'].columns)

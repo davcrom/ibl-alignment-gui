@@ -284,9 +284,20 @@ class AlignmentGUIController:
             'slice', self.plot_slice_panels, self.model.slice_keys
         )
         filter_keys = ['All', 'KS good', 'KS mua', 'IBL good']
+        if self._any_shank_has_metrics_column('bc_label'):
+            filter_keys += ['BC good', 'BC mua', 'BC non-soma', 'BC noise']
         self.filter_init = self.view.populate_menu_tab(
             'filter', self.filter_unit_pressed, filter_keys
         )
+
+    def _any_shank_has_metrics_column(self, column: str) -> bool:
+        """Return True if any loaded shank has ``column`` in clusters.metrics."""
+        for probe in self.model.shanks.values():
+            for shank in probe.values():
+                metrics = shank.raw_data.get('clusters', {}).get('metrics')
+                if metrics is not None and column in getattr(metrics, 'columns', []):
+                    return True
+        return False
 
     # --------------------------------------------------------------------------------------------
     # Plugins

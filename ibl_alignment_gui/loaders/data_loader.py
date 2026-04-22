@@ -88,6 +88,7 @@ class DataLoader(ABC):
     def __init__(self):
         self.filter: bool = False
         self.shank_sites: Bunch | None = None
+        self.bombcell_path: Path | None = None
 
     def get_data(self, shank_sites: Bunch[str, Any]) -> Bunch[str, Any]:
         """
@@ -317,6 +318,7 @@ class DataLoader(ABC):
         clusters = self.load_spikes_data(
             'clusters', ['metrics', 'peakToTrough', 'waveforms', 'channels']
         )
+        self._merge_bombcell_labels(clusters)
 
         channels = self.load_spikes_data('channels', ['rawInd', 'localCoordinates'])
 
@@ -328,6 +330,17 @@ class DataLoader(ABC):
             spikes, *_ = self.filter_spikes_by_chns(spikes, clusters, channels)
 
         return spikes, clusters, channels
+
+    def _merge_bombcell_labels(self, clusters: Bunch[str, Any]) -> None:
+        """Attach ``bc_label`` column to ``clusters['metrics']`` when available."""
+        if self.bombcell_path is None:
+            return
+        metrics = clusters.get('metrics')
+        if metrics is None:
+            return
+        labels = load_bombcell_labels(self.bombcell_path, len(metrics))
+        if labels is not None:
+            metrics['bc_label'] = labels
 
     def filter_spikes_by_chns(
         self, spikes: Bunch[str, Any], clusters: Bunch[str, Any], channels: Bunch[str, Any]
@@ -453,6 +466,10 @@ class DataLoaderOne(DataLoader):
         self.filter: bool = True
 
         super().__init__()
+        self.bombcell_path: Path = (
+            self.session_path / 'spike_sorters' / self.probe_path.name
+            / self.probe_label / 'bombcell'
+        )
 
     def get_spike_sorting_path(self) -> Path:
         """
